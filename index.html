@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>线性回归 · 从一条直线开始理解机器学习</title>
+<meta name="description" content="面向大一新生的线性回归交互式教学网页：相关性、线性模型、损失函数、最小二乘、梯度下降、R² 与残差诊断、常见陷阱。">
+<style>
+:root{
+  --ink:#1F2937; --sub:#6B7280; --faint:#9CA3AF; --hair:#E5E7EB; --wash:#F3F4F6;
+  --blue:#2563EB; --blue-soft:#93B4F5; --orange:#EA580C; --red:#D03B3B; --green:#0CA30C;
+  --gray-line:#6B7280;
+  --card-w:480px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;height:100%;}
+body{
+  background:#fff; color:var(--ink);
+  font-family:-apple-system,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Noto Sans SC",sans-serif;
+  font-size:17px; line-height:1.75;
+}
+#deck{height:100dvh; overflow-y:auto; scroll-snap-type:y mandatory; scroll-behavior:smooth;}
+@media (prefers-reduced-motion:reduce){ #deck{scroll-behavior:auto;} }
+.card{
+  height:100dvh; scroll-snap-align:start; scroll-snap-stop:always;
+  max-width:var(--card-w); margin:0 auto; padding:56px 22px 64px;
+  display:flex; flex-direction:column; justify-content:center; gap:10px;
+  overflow-y:auto; position:relative;
+}
+@media (min-width:600px){
+  .card{border-left:1px solid var(--hair); border-right:1px solid var(--hair);}
+}
+.badge{font-size:12px; letter-spacing:.12em; color:var(--sub); text-transform:uppercase; display:flex; align-items:center; gap:8px;}
+.badge::before{content:""; width:18px; height:2px; background:var(--blue); display:inline-block;}
+h1{font-size:clamp(30px,8vw,40px); line-height:1.3; margin:6px 0;}
+h2{font-size:clamp(22px,6vw,28px); line-height:1.35; margin:2px 0 4px;}
+.lead{color:var(--ink); margin:0 0 4px;}
+.lead b{color:var(--blue);}
+.note{font-size:14px; color:var(--sub); line-height:1.6; margin:2px 0;}
+.chartbox{width:100%; max-height:50vh; margin:6px 0;}
+.chartbox svg{width:100%; height:auto; display:block;}
+.formula-hero{font-size:clamp(26px,7vw,34px); text-align:center; margin:10px 0; font-weight:600;}
+.math{white-space:nowrap;}
+/* controls */
+.ctl{display:flex; flex-direction:column; gap:6px; margin:4px 0;}
+.ctl-row{display:flex; align-items:center; gap:10px; min-height:44px;}
+.ctl-row label{font-size:14px; color:var(--sub); min-width:6.5em;}
+.ctl-row output{font-variant-numeric:tabular-nums; font-size:15px; min-width:4.2em; text-align:right; color:var(--ink); font-weight:600;}
+input[type=range]{flex:1; height:44px; accent-color:var(--blue); margin:0; touch-action:none;}
+.btn{
+  min-height:44px; padding:8px 16px; border:1px solid var(--hair); border-radius:10px;
+  background:#fff; color:var(--ink); font-size:15px; font-family:inherit; cursor:pointer;
+}
+.btn:active{background:var(--wash);}
+.btn.primary{background:var(--blue); border-color:var(--blue); color:#fff;}
+.btn.on{background:var(--blue); border-color:var(--blue); color:#fff;}
+.btnrow{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0;}
+.stat{display:flex; gap:14px; flex-wrap:wrap; margin:2px 0;}
+.stat div{font-size:14px; color:var(--sub);}
+.stat b{font-size:18px; color:var(--ink); font-variant-numeric:tabular-nums;}
+details.derive{border:1px solid var(--hair); border-radius:12px; padding:10px 14px; font-size:15px; margin-top:6px;}
+details.derive summary{cursor:pointer; color:var(--blue); font-weight:600; min-height:32px; display:flex; align-items:center;}
+details.derive .step{margin:8px 0; line-height:2;}
+table.data{border-collapse:collapse; width:100%; font-size:13.5px; font-variant-numeric:tabular-nums;}
+table.data th,table.data td{border-bottom:1px solid var(--hair); padding:3px 6px; text-align:center;}
+table.data th{color:var(--sub); font-weight:600;}
+/* chapter covers */
+.cover{justify-content:center; text-align:left;}
+.cover .chnum{font-size:60px; font-weight:700; color:var(--blue); line-height:1;}
+.cover ul{margin:8px 0 0; padding-left:1.2em; color:var(--sub); font-size:15px;}
+/* chrome */
+#progress{position:fixed; top:0; left:0; height:2px; background:var(--blue); width:0%; z-index:50; transition:width .15s linear;}
+#counter{position:fixed; right:14px; bottom:14px; font-size:12px; color:var(--sub); background:rgba(255,255,255,.9); border:1px solid var(--hair); border-radius:999px; padding:4px 12px; z-index:50; font-variant-numeric:tabular-nums;}
+#tocBtn{position:fixed; right:12px; top:10px; z-index:50; background:rgba(255,255,255,.92);}
+#toc{position:fixed; inset:0; background:rgba(255,255,255,.98); z-index:60; display:none; overflow-y:auto; padding:60px 24px 40px;}
+#toc.open{display:block;}
+#toc h3{margin:0 0 12px;}
+#toc button.item{display:block; width:100%; max-width:420px; text-align:left; margin:0 auto 8px; font-size:16px;}
+#tocClose{position:fixed; right:12px; top:10px;}
+.hint-swipe{position:absolute; bottom:26px; left:0; right:0; text-align:center; color:var(--sub); font-size:14px;}
+.hint-swipe .arr{display:block; font-size:20px; animation:bob 1.6s ease-in-out infinite;}
+@keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(6px);}}
+@media (prefers-reduced-motion:reduce){ .hint-swipe .arr{animation:none;} }
+/* C04 entrance */
+.fly .pt{opacity:0; transform:translateY(-14px);}
+.fly.seen .pt{opacity:1; transform:none; transition:opacity .5s ease, transform .5s ease;}
+@media (prefers-reduced-motion:reduce){ .fly .pt{opacity:1; transform:none;} .fly.seen .pt{transition:none;} }
+.legendrow{display:flex; flex-wrap:wrap; gap:14px; font-size:13px; color:var(--sub); margin:2px 0;}
+.legendrow span::before{content:""; display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px; background:var(--k,#999);}
+.legendrow .l-line::before{border-radius:2px; height:3px; vertical-align:2px;}
+.quiz-opt{display:block; width:100%; text-align:left; margin-bottom:8px;}
+.quiz-opt.right{border-color:var(--green); background:#EDFAED;}
+.quiz-opt.wrong{border-color:var(--red); background:#FBEDED;}
+.kmap{font-size:15px; line-height:2;}
+.kmap .box{display:inline-block; border:1.5px solid var(--blue); border-radius:8px; padding:1px 10px; margin:2px 2px; color:var(--blue); font-weight:600;}
+.kmap .arr{color:var(--sub); margin:0 4px;}
+svg text{font-family:inherit;}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<button id="tocBtn" class="btn" aria-label="打开目录">目录</button>
+<div id="counter" aria-live="polite">1 / 38</div>
+<nav id="toc" aria-label="章节目录">
+  <button id="tocClose" class="btn" aria-label="关闭目录">关闭 ✕</button>
+  <h3 style="text-align:center">目录</h3>
+  <div id="tocList"></div>
+</nav>
+
+<main id="deck">
+
+<!-- C01 封面 -->
+<section class="card" id="c1">
+  <div class="badge">交互式课程 · 38 张卡片</div>
+  <h1>线性回归<br><span style="color:var(--blue)">从一条直线开始</span><br>理解机器学习</h1>
+  <p class="lead">用一个真实的问题——「每周学习时长能预测期末成绩吗？」——走完机器学习最经典的第一课。</p>
+  <p class="note">全程可动手：拖滑块、点图表、看算法一步步「学会」。</p>
+  <div class="btnrow"><button class="btn primary" data-goto="1">开始 →</button><button class="btn" data-open-toc>查看目录</button></div>
+  <div class="hint-swipe">上滑翻页<span class="arr">↓</span></div>
+</section>
+
+<!-- ===== 第 1 章 ===== -->
+<section class="card cover" id="c2">
+  <div class="badge">第 1 章 · 共 7 章</div>
+  <div class="chnum">01</div>
+  <h1>问题与数据</h1>
+  <p class="lead">一切从数据出发。先认识我们的 18 位同学，再学会把数字「画」出来。</p>
+  <ul><li>一个真实的问题</li><li>散点图与变量角色</li><li>相关性：方向与强度</li></ul>
+</section>
+
+<section class="card" id="c3">
+  <div class="badge">1.1 · 问题</div>
+  <h2>一个真实的问题</h2>
+  <p class="lead">我们调查了 18 名同学：<b>每周学习时长</b>（小时）和<b>期末成绩</b>（分）。多学一小时，到底值多少分？</p>
+  <div class="chartbox" id="tbl3"></div>
+  <p class="note">光盯着两列数字，很难看出规律——大脑不擅长读表格，但非常擅长看<b style="color:var(--ink)">图</b>。下一张卡片，我们把它画出来。</p>
+</section>
+
+<section class="card" id="c4">
+  <div class="badge">1.2 · 散点图</div>
+  <h2>把表格画成散点图</h2>
+  <p class="lead">每位同学变成平面上的一个点：横轴是<b>自变量 x</b>（学习时长，我们用它做预测），纵轴是<b>因变量 y</b>（成绩，被预测的量）。</p>
+  <div class="chartbox" id="ch4"></div>
+  <p class="note">规律一眼可见：点大致沿一条<span style="color:var(--blue)">向右上方</span>的带状分布——学得越久，分越高，但并非严格一条线。</p>
+</section>
+
+<section class="card" id="c5">
+  <div class="badge">1.3 · 相关性 · 交互 W1</div>
+  <h2>相关性：方向与强度</h2>
+  <p class="lead">相关系数 <span class="math" data-tex="r \in [-1,\,1]">r ∈ [−1, 1]</span> 用一个数概括「点有多像一条直线」。拖动滑块感受它：</p>
+  <div class="chartbox" id="ch5"></div>
+  <div class="ctl"><div class="ctl-row"><label for="w1r">相关系数 r</label><input type="range" id="w1r" min="-100" max="100" value="90"><output id="w1out">0.90</output></div></div>
+  <div id="w1desc" class="note" aria-live="polite"></div>
+  <div class="chartbox" id="ch5mini" style="max-height:18vh"></div>
+  <p class="note">我们的成绩数据 r ≈ <b style="color:var(--ink)">0.98</b>：很强的正相关——非常适合用直线来描述。</p>
+</section>
+
+<!-- ===== 第 2 章 ===== -->
+<section class="card cover" id="c6">
+  <div class="badge">第 2 章</div>
+  <div class="chnum">02</div>
+  <h1>用直线描述关系</h1>
+  <p class="lead">既然点像一条线，那就真的画一条线——这条线就是我们的第一个「模型」。</p>
+  <ul><li>线性模型 ŷ = wx + b</li><li>斜率与截距的含义</li><li>动手挑战：凭手感拟合</li></ul>
+</section>
+
+<section class="card" id="c7">
+  <div class="badge">2.1 · 模型</div>
+  <h2>线性模型</h2>
+  <div class="formula-hero"><span class="math" data-tex="\hat{y} = w\,x + b">ŷ = w·x + b</span></div>
+  <p class="lead"><span class="math" data-tex="\hat{y}">ŷ</span>（读 y-hat）是模型的<b>预测值</b>，区别于真实值 y。两个待定参数决定这条线的样子：</p>
+  <div class="chartbox" id="ch7"></div>
+  <p class="note"><b style="color:var(--blue)">w（斜率）</b>控制倾斜程度；<b style="color:var(--orange)">b（截距）</b>是 x=0 时的起点。找到「最好」的 w 和 b，就是线性回归的全部任务。</p>
+</section>
+
+<section class="card" id="c8">
+  <div class="badge">2.2 · 参数含义 · 交互 W2</div>
+  <h2>斜率与截距的含义</h2>
+  <p class="lead">动手改一改 w 和 b，看直线和解读句子如何联动：</p>
+  <div class="chartbox" id="ch8"></div>
+  <div class="ctl">
+    <div class="ctl-row"><label for="w2w">斜率 w</label><input type="range" id="w2w" min="-20" max="80" value="35"><output id="w2wo">3.5</output></div>
+    <div class="ctl-row"><label for="w2b">截距 b</label><input type="range" id="w2b" min="0" max="100" value="40"><output id="w2bo">40</output></div>
+  </div>
+  <p class="lead" id="w2say" aria-live="polite" style="font-size:15.5px"></p>
+</section>
+
+<section class="card" id="c9">
+  <div class="badge">2.3 · 动手挑战 · 交互 W3</div>
+  <h2>凭手感拟合</h2>
+  <p class="lead">这是真实的 18 个数据点。<b>拖动滑块</b>，把直线放到你觉得「最贴合」的位置：</p>
+  <div class="chartbox" id="ch9"></div>
+  <div class="ctl">
+    <div class="ctl-row"><label for="w3w">斜率 w</label><input type="range" id="w3w" min="0" max="80" value="20" step="1"><output id="w3wo">2.0</output></div>
+    <div class="ctl-row"><label for="w3b">截距 b</label><input type="range" id="w3b" min="0" max="100" value="60" step="1"><output id="w3bo">60</output></div>
+  </div>
+  <p class="note">调好了吗？记住你的答案（我们已帮你记下）。但问题来了——<b style="color:var(--ink)">「贴合」凭什么由感觉说了算？</b>我们需要一个客观的分数。这正是下一章的主题。</p>
+</section>
+
+<!-- ===== 第 3 章 ===== -->
+<section class="card cover" id="c10">
+  <div class="badge">第 3 章</div>
+  <div class="chnum">03</div>
+  <h1>衡量误差</h1>
+  <p class="lead">给「拟合得好不好」打一个客观的分数：损失函数。</p>
+  <ul><li>残差：预测差了多少</li><li>为什么用平方</li><li>损失函数 MSE</li><li>损失曲线与损失地形</li></ul>
+</section>
+
+<section class="card" id="c11">
+  <div class="badge">3.1 · 残差 · 交互 W4</div>
+  <h2>残差：预测差了多少</h2>
+  <p class="lead">对每个点，<b>残差</b> <span class="math" data-tex="e_i = y_i - \hat{y}_i">eᵢ = yᵢ − ŷᵢ</span> 就是真实值与预测值的差——图上从点到线的<span style="color:var(--orange)">竖直距离</span>。</p>
+  <div class="chartbox" id="ch11"></div>
+  <div class="btnrow"><button class="btn on" id="w4btn" aria-pressed="true">显示残差 ✓</button></div>
+  <p class="note">线上方的点残差为正（低估了它），下方为负（高估了它）。一条好的直线，应该让这些橙色线段<b style="color:var(--ink)">整体尽可能短</b>。</p>
+</section>
+
+<section class="card" id="c12">
+  <div class="badge">3.2 · 为什么用平方 · 交互 W5</div>
+  <h2>为什么用平方？</h2>
+  <p class="lead">直接把残差加起来会<b>正负抵消</b>（+10 和 −10 加起来等于 0，看似完美实则很差）。所以我们把每个残差<b>平方</b>后再加：</p>
+  <div class="chartbox" id="ch12"></div>
+  <div class="btnrow"><button class="btn on" id="w5abs">|e| 绝对值</button><button class="btn" id="w5sq">e² 平方</button></div>
+  <p class="note" id="w5note">平方有三重好处：① 消灭正负抵消；② <b style="color:var(--ink)">放大大错误</b>——差 4 分的惩罚是差 2 分的 4 倍，逼迫直线优先照顾离群的点；③ 处处光滑<b style="color:var(--ink)">可求导</b>，为后面的微积分铺路（绝对值在 0 点是个尖角，导数不存在）。</p>
+</section>
+
+<section class="card" id="c13">
+  <div class="badge">3.3 · 损失函数 · 交互 W6</div>
+  <h2>损失函数 MSE</h2>
+  <div class="formula-hero" style="font-size:clamp(20px,5.6vw,26px)"><span class="math" data-tex="J(w,b)=\frac{1}{n}\sum_{i=1}^{n}\bigl(y_i-\hat{y}_i\bigr)^2">J(w,b) = (1/n)·Σ(yᵢ − ŷᵢ)²</span></div>
+  <p class="lead">均方误差（MSE）：所有残差平方的平均。它给每一组 (w, b) 打分，<b>越小越好</b>。拖动滑块，看分数变化：</p>
+  <div class="chartbox" id="ch13"></div>
+  <div class="ctl">
+    <div class="ctl-row"><label for="w6w">斜率 w</label><input type="range" id="w6w" min="0" max="80" value="20"><output id="w6wo">2.0</output></div>
+    <div class="ctl-row"><label for="w6b">截距 b</label><input type="range" id="w6b" min="0" max="100" value="60"><output id="w6bo">60</output></div>
+  </div>
+  <div class="stat"><div>MSE = <b id="w6mse">—</b></div><div>已知最优 ≈ <b>6.27</b></div></div>
+  <div id="w6bar" style="height:10px;background:var(--wash);border-radius:5px;overflow:hidden"><div id="w6fill" style="height:100%;width:50%;background:var(--orange);border-radius:5px"></div></div>
+  <p class="note">从此「拟合好不好」不再靠感觉——它是一道求最小值的数学题：找到让 J 最小的 (w, b)。</p>
+</section>
+
+<section class="card" id="c14">
+  <div class="badge">3.4 · 损失曲线 · 交互 W7</div>
+  <h2>损失曲线：碗底在哪？</h2>
+  <p class="lead">先简化：把 b 固定在最优值 41.7，只滑动 w。左图是直线，右图画出 J 随 w 变化的曲线：</p>
+  <div class="chartbox" id="ch14"></div>
+  <div class="ctl"><div class="ctl-row"><label for="w7w">斜率 w</label><input type="range" id="w7w" min="0" max="75" value="10" step="1"><output id="w7wo">1.0</output></div></div>
+  <p class="note">J(w) 是一条<b style="color:var(--ink)">抛物线</b>——只有一个最低点（碗底），没有别的坑。把 w 滑到碗底附近（≈3.7）试试。这个「独一无二的最低点」正是最小二乘法能一步求解的底气。</p>
+</section>
+
+<section class="card" id="c15">
+  <div class="badge">3.5 · 损失地形 · 交互 W8</div>
+  <h2>损失地形：二维盆地</h2>
+  <p class="lead">现在让 w 和 b 一起变。J(w,b) 变成一片「地形」：颜色越深，损失越低。<b>点按或拖动右图任意位置</b>放置探针：</p>
+  <div class="chartbox" id="ch15"></div>
+  <div class="stat"><div>探针 w = <b id="w8w">—</b></div><div>b = <b id="w8b">—</b></div><div>MSE = <b id="w8j">—</b></div></div>
+  <p class="note">左图实时显示探针对应的直线。整片地形是一个<b style="color:var(--ink)">椭圆形盆地</b>，★ 标出盆地最低点——那里就是最优的 (w*, b*)。接下来两章，我们用两种方法抵达它。</p>
+</section>
+
+<!-- ===== 第 4 章 ===== -->
+<section class="card cover" id="c16">
+  <div class="badge">第 4 章</div>
+  <div class="chnum">04</div>
+  <h1>一步到位：最小二乘法</h1>
+  <p class="lead">微积分告诉我们：碗底的坡度为零。令导数等于 0，直接解出最优参数。</p>
+  <ul><li>让导数为零：微积分的承诺</li><li>最小二乘公式</li><li>分步计算演示</li><li>见证最优解</li></ul>
+</section>
+
+<section class="card" id="c17">
+  <div class="badge">4.1 · 思路</div>
+  <h2>让导数为零</h2>
+  <p class="lead">回想上一章：J(w) 是开口向上的抛物线。微积分的承诺是——<b>最低点处切线水平，即导数为 0</b>。</p>
+  <p class="lead">J(w,b) 有两个变量，就分别对每个变量求偏导，并令它们同时为零：</p>
+  <div class="formula-hero" style="font-size:clamp(19px,5vw,24px)"><span class="math" data-tex="\frac{\partial J}{\partial w}=0,\qquad \frac{\partial J}{\partial b}=0">∂J/∂w = 0，∂J/∂b = 0</span></div>
+  <p class="note">两个方程、两个未知数——联立即可解出唯一的 (w*, b*)。因为整个曲面只有一个盆地，这个驻点必是全局最小。</p>
+  <details class="derive"><summary>深入推导（可展开）</summary>
+    <div class="step">对 b 求偏导并置零：<br><span class="math" data-tex="\frac{\partial J}{\partial b}=-\frac{2}{n}\sum_i\bigl(y_i-wx_i-b\bigr)=0">∂J/∂b = −(2/n)·Σ(yᵢ − wxᵢ − b) = 0</span><br>整理得 <span class="math" data-tex="b=\bar{y}-w\bar{x}">b = ȳ − w·x̄</span>（ȳ、x̄ 为均值）。</div>
+    <div class="step">对 w 求偏导并置零：<br><span class="math" data-tex="\frac{\partial J}{\partial w}=-\frac{2}{n}\sum_i x_i\bigl(y_i-wx_i-b\bigr)=0">∂J/∂w = −(2/n)·Σ xᵢ(yᵢ − wxᵢ − b) = 0</span></div>
+    <div class="step">把 b = ȳ − w·x̄ 代入上式并整理（各项按均值中心化），得：<br><span class="math" data-tex="w^{*}=\frac{\sum_i (x_i-\bar{x})(y_i-\bar{y})}{\sum_i (x_i-\bar{x})^2}">w* = Σ(xᵢ−x̄)(yᵢ−ȳ) / Σ(xᵢ−x̄)²</span></div>
+  </details>
+</section>
+
+<section class="card" id="c18">
+  <div class="badge">4.2 · 公式</div>
+  <h2>最小二乘公式</h2>
+  <div class="formula-hero" style="font-size:clamp(19px,5vw,24px)"><span class="math" data-tex="w^{*}=\frac{\sum (x_i-\bar{x})(y_i-\bar{y})}{\sum (x_i-\bar{x})^{2}}">w* = Σ(xᵢ−x̄)(yᵢ−ȳ) / Σ(xᵢ−x̄)²</span></div>
+  <div class="formula-hero" style="font-size:clamp(19px,5vw,24px)"><span class="math" data-tex="b^{*}=\bar{y}-w^{*}\bar{x}">b* = ȳ − w*·x̄</span></div>
+  <p class="lead">别被符号吓到，读一读它的直觉：</p>
+  <p class="lead" style="font-size:15.5px"><b style="color:var(--blue)">分子</b>：x 和 y「一起偏离各自均值」的程度——x 偏大时 y 也偏大，乘积为正，累加变大（这就是协方差的雏形）。<br><b style="color:var(--orange)">分母</b>：x 自己的散开程度（方差的雏形），起「归一化」作用。</p>
+  <p class="note">所以 w* 本质上是「y 随 x 的联动量，除以 x 自身的变化量」——正是「每多学 1 小时，平均涨几分」。b* 则保证直线穿过均值点 (x̄, ȳ)。</p>
+</section>
+
+<section class="card" id="c19">
+  <div class="badge">4.3 · 分步计算 · 交互 W9</div>
+  <h2>分步计算演示</h2>
+  <p class="lead">用一个 5 人迷你数据集，亲手把公式走一遍。点「下一步」逐步点亮：</p>
+  <div class="chartbox" id="tbl19"></div>
+  <div id="w9steps" style="font-size:15px; line-height:2; min-height:7.5em" aria-live="polite"></div>
+  <div class="btnrow"><button class="btn primary" id="w9next">下一步 →</button><button class="btn" id="w9reset">重来</button></div>
+</section>
+
+<section class="card" id="c20">
+  <div class="badge">4.4 · 见证最优 · 交互 W10</div>
+  <h2>见证最优解</h2>
+  <p class="lead">把公式用在 18 人真实数据上：<b style="color:var(--blue)">w* ≈ 3.72，b* ≈ 41.74</b>。蓝色实线是它，灰色虚线是你在 2.3 节凭手感调的线：</p>
+  <div class="chartbox" id="ch20"></div>
+  <div class="stat"><div>最优线 MSE = <b style="color:var(--blue)" id="w10best">6.27</b></div><div>你的线 MSE = <b id="w10user">—</b></div></div>
+  <p class="note">图中 <span style="color:var(--gray-line)">＋</span> 标出均值点 (x̄, ȳ) = (7.92, 71.2)——由 b* = ȳ − w*x̄ 可知，<b style="color:var(--ink)">回归线必定穿过均值点</b>。无论数据如何，这条性质永远成立。</p>
+</section>
+
+<!-- ===== 第 5 章 ===== -->
+<section class="card cover" id="c21">
+  <div class="badge">第 5 章</div>
+  <div class="chnum">05</div>
+  <h1>另一条路：梯度下降</h1>
+  <p class="lead">当公式解不动（参数百万级）时，机器学习靠「一小步一小步走下山」。</p>
+  <ul><li>蒙眼下山的智慧</li><li>更新规则</li><li>看着它学会</li><li>学习率的艺术</li><li>两种方法怎么选</li></ul>
+</section>
+
+<section class="card" id="c22">
+  <div class="badge">5.1 · 类比</div>
+  <h2>蒙眼下山的智慧</h2>
+  <p class="lead">想象你蒙着眼站在山坡上，想走到谷底。你唯一能做的：<b>用脚感受脚下的坡度，朝下坡方向迈一小步</b>，然后重复。</p>
+  <div class="chartbox" id="ch22"></div>
+  <p class="note">对应关系：山的高度 = 损失 J；你的位置 = 参数 (w, b)；脚下坡度 = <b style="color:var(--ink)">梯度（导数）</b>；步子大小 = 学习率 α。只要每步都往低处走，总能滚进碗底。</p>
+</section>
+
+<section class="card" id="c23">
+  <div class="badge">5.2 · 更新规则</div>
+  <h2>更新规则</h2>
+  <div class="formula-hero" style="font-size:clamp(22px,6vw,30px)"><span class="math" data-tex="w \leftarrow w - \alpha\,\frac{\partial J}{\partial w}">w ← w − α·∂J/∂w</span></div>
+  <div class="formula-hero" style="font-size:clamp(22px,6vw,30px)"><span class="math" data-tex="b \leftarrow b - \alpha\,\frac{\partial J}{\partial b}">b ← b − α·∂J/∂b</span></div>
+  <p class="lead">读法：新位置 = 旧位置 − 步长 × 坡度。<b>减号</b>是关键——导数指向上坡，我们要反着走。坡越陡（导数越大），这一步迈得越远；接近碗底坡度趋零，步子自动变小，稳稳停住。</p>
+  <details class="derive"><summary>偏导数的具体表达式（可展开）</summary>
+    <div class="step"><span class="math" data-tex="\frac{\partial J}{\partial w}=-\frac{2}{n}\sum_i x_i\bigl(y_i-\hat{y}_i\bigr)">∂J/∂w = −(2/n)·Σ xᵢ(yᵢ − ŷᵢ)</span></div>
+    <div class="step"><span class="math" data-tex="\frac{\partial J}{\partial b}=-\frac{2}{n}\sum_i \bigl(y_i-\hat{y}_i\bigr)">∂J/∂b = −(2/n)·Σ (yᵢ − ŷᵢ)</span></div>
+    <div class="step">直觉：预测整体偏低（残差为正）时，两个导数为负，减去负数 → w、b 变大，直线上抬。模型在「根据错误自我修正」。</div>
+  </details>
+</section>
+
+<section class="card" id="c24">
+  <div class="badge">5.3 · 交互 W11</div>
+  <h2>看着它学会</h2>
+  <p class="lead">左图：直线在数据空间里逐帧调整。右图：参数 (w, b) 在损失地形上留下的轨迹。</p>
+  <div class="chartbox" id="ch24"></div>
+  <div class="btnrow"><button class="btn primary" id="w11play">▶ 播放</button><button class="btn" id="w11step">单步</button><button class="btn" id="w11reset">重置</button></div>
+  <div class="ctl"><div class="ctl-row"><label for="w11a">学习率 α</label><input type="range" id="w11a" min="1" max="30" value="10"><output id="w11ao">0.010</output></div></div>
+  <div class="stat"><div>第 <b id="w11it">0</b> 步</div><div>w = <b id="w11w">0.50</b></div><div>b = <b id="w11b">30.0</b></div><div>MSE = <b id="w11j">—</b></div></div>
+</section>
+
+<section class="card" id="c25">
+  <div class="badge">5.4 · 交互 W12</div>
+  <h2>学习率的艺术</h2>
+  <p class="lead">α 是唯一要人来定的「超参数」。三种命运，点按体验：</p>
+  <div class="btnrow">
+    <button class="btn" id="w12s">🐌 太小 α=0.001</button>
+    <button class="btn on" id="w12m">✓ 合适 α=0.012</button>
+    <button class="btn" id="w12l">💥 太大 α=0.020</button>
+  </div>
+  <div class="chartbox" id="ch25"></div>
+  <p class="note" id="w12note" aria-live="polite">合适的 α：损失顺畅滑向碗底，几十步内收敛。</p>
+</section>
+
+<section class="card" id="c26">
+  <div class="badge">5.5 · 对比</div>
+  <h2>两种方法怎么选？</h2>
+  <div class="chartbox" style="max-height:none">
+  <table class="data" style="font-size:14px">
+    <tr><th></th><th style="color:var(--blue)">最小二乘（解析解）</th><th style="color:var(--orange)">梯度下降（迭代解）</th></tr>
+    <tr><td style="color:var(--sub)">怎么算</td><td>公式一步到位</td><td>小步迭代逼近</td></tr>
+    <tr><td style="color:var(--sub)">结果</td><td>精确最优</td><td>任意接近最优</td></tr>
+    <tr><td style="color:var(--sub)">超参数</td><td>无</td><td>需调学习率 α</td></tr>
+    <tr><td style="color:var(--sub)">适用范围</td><td>线性回归等少数模型</td><td>几乎一切模型（神经网络）</td></tr>
+    <tr><td style="color:var(--sub)">大规模数据</td><td>矩阵求逆开销大</td><td>可分批处理，扩展性好</td></tr>
+  </table></div>
+  <p class="lead">线性回归是幸运的特例：碗形损失让公式可解。而深度学习的损失地形沟壑纵横，只能靠梯度下降摸索。</p>
+  <p class="note"><b style="color:var(--ink)">所以，机器学习里说的「训练」，本质就是：定义损失 → 用梯度下降把它降下来。</b>你已经完整地看过一遍了。</p>
+</section>
+
+<!-- ===== 第 6 章 ===== -->
+<section class="card cover" id="c27">
+  <div class="badge">第 6 章</div>
+  <div class="chnum">06</div>
+  <h1>模型好不好</h1>
+  <p class="lead">求出了最优直线，不代表直线就是好模型。学会给模型「体检」。</p>
+  <ul><li>R² 决定系数</li><li>残差图诊断</li><li>Anscombe 四重奏</li></ul>
+</section>
+
+<section class="card" id="c28">
+  <div class="badge">6.1 · R² · 交互 W13</div>
+  <h2>R² 决定系数</h2>
+  <p class="lead">基准问题：如果不用 x，只能用 <b style="color:var(--gray-line)">ȳ（均值线）</b>做预测，误差是 SST；用回归线，剩余误差是 SSE。R² 衡量回归线比均值线好多少：</p>
+  <div class="formula-hero" style="font-size:clamp(20px,5.6vw,26px)"><span class="math" data-tex="R^{2}=1-\frac{\mathrm{SSE}}{\mathrm{SST}}">R² = 1 − SSE / SST</span></div>
+  <div class="chartbox" id="ch28"></div>
+  <div class="ctl"><div class="ctl-row"><label for="w13n">噪声大小</label><input type="range" id="w13n" min="0" max="100" value="15"><output id="w13o">R²=—</output></div></div>
+  <p class="note">R²=1：点全在直线上；R²≈0：回归线不比均值线强。可解读为「y 的变化中有 R²×100% 被 x 解释」。<br><span style="font-size:13px">脚注：一元线性回归中恰有 R² = r²（相关系数的平方）。</span></p>
+</section>
+
+<section class="card" id="c29">
+  <div class="badge">6.2 · 残差诊断 · 交互 W14</div>
+  <h2>残差图诊断</h2>
+  <p class="lead">把残差单独画出来（横轴 x，纵轴残差 e）。<b>健康的残差应该毫无规律</b>。点按切换三种典型形态：</p>
+  <div class="btnrow"><button class="btn on" id="w14a">健康</button><button class="btn" id="w14b">弯曲</button><button class="btn" id="w14c">喇叭形</button></div>
+  <div class="chartbox" id="ch29"></div>
+  <p class="note" id="w14note" aria-live="polite">✅ 健康：残差在 0 上下随机散布，无任何形状——直线假设成立。</p>
+</section>
+
+<section class="card" id="c30">
+  <div class="badge">6.3 · 四重奏 · 交互 W15</div>
+  <h2>Anscombe 四重奏</h2>
+  <p class="lead">统计学家 Anscombe 构造的四组数据：<b>回归线相同（ŷ≈0.5x+3）、R² 几乎相同（≈0.67）</b>，形态却天差地别：</p>
+  <div class="btnrow"><button class="btn on" id="w15a">Ⅰ</button><button class="btn" id="w15b">Ⅱ</button><button class="btn" id="w15c">Ⅲ</button><button class="btn" id="w15d">Ⅳ</button></div>
+  <div class="chartbox" id="ch30"></div>
+  <p class="note" id="w15note" aria-live="polite">Ⅰ：正常的线性关系——回归用在这里是恰当的。</p>
+  <p class="lead" style="font-weight:600">教训只有四个字：<span style="color:var(--blue)">永远先画图。</span></p>
+</section>
+
+<!-- ===== 第 7 章 ===== -->
+<section class="card cover" id="c31">
+  <div class="badge">第 7 章</div>
+  <div class="chnum">07</div>
+  <h1>陷阱与实战</h1>
+  <p class="lead">会算不等于会用。最后一章：三个经典陷阱、一个自由实验场、一张知识地图、一场小测。</p>
+  <ul><li>异常值的破坏力</li><li>外推的危险</li><li>相关 ≠ 因果</li><li>自由实验场 · 多元展望 · 小测</li></ul>
+</section>
+
+<section class="card" id="c32">
+  <div class="badge">7.1 · 异常值 · 交互 W16</div>
+  <h2>一个异常值的破坏力</h2>
+  <p class="lead">图中<span style="color:var(--red)">红色的点</span>可以拖动。把它拖离群体，看回归线如何被「劫持」：</p>
+  <div class="chartbox" id="ch32"></div>
+  <div class="stat"><div>w = <b id="w16w">—</b></div><div>b = <b id="w16b">—</b></div><div>R² = <b id="w16r">—</b></div></div>
+  <p class="note">因为损失用的是<b style="color:var(--ink)">平方</b>，一个离群 30 分的点抵得上九百个离群 1 分的点。实战中：先查异常值是录入错误还是真实现象，再决定去留——不要闷头跑回归。</p>
+</section>
+
+<section class="card" id="c33">
+  <div class="badge">7.2 · 外推</div>
+  <h2>外推的危险</h2>
+  <p class="lead">模型只在<b>见过的数据范围内</b>（约 2–14 小时）可信。把直线延长到范围外：</p>
+  <div class="chartbox" id="ch33"></div>
+  <p class="note">按公式，每周学 100 小时 → 预测 <b style="color:var(--red)">414 分</b>？成绩满分才 100，何况一周只有 168 小时。<b style="color:var(--ink)">直线不会自己知道现实的边界。</b>在数据范围外做预测（外推），本质是没有证据的猜测。</p>
+</section>
+
+<section class="card" id="c34">
+  <div class="badge">7.3 · 因果</div>
+  <h2>相关 ≠ 因果</h2>
+  <p class="lead">经典案例：统计发现<b>冰淇淋销量</b>与<b>溺水人数</b>高度正相关。禁售冰淇淋能减少溺水吗？</p>
+  <div class="chartbox" id="ch34"></div>
+  <p class="note">当然不能。背后有个<b style="color:var(--orange)">混杂变量：气温</b>——天热了，买冰淇淋的人多，下水游泳的人也多。二者相关只因共享同一个原因。<br>回归能告诉你「x 和 y 一起变」，<b style="color:var(--ink)">永远不能仅凭回归断言「x 导致 y」</b>。确认因果需要对照实验或更深入的因果推断方法。</p>
+</section>
+
+<section class="card" id="c35">
+  <div class="badge">7.4 · 实验场 · 交互 W17</div>
+  <h2>自由实验场</h2>
+  <p class="lead"><b>点击画布加点，拖动移动点</b>，回归线与指标实时更新：</p>
+  <div class="chartbox" id="ch35"></div>
+  <div class="stat"><div><b id="w17eq">先加两个点</b></div><div>R² = <b id="w17r">—</b></div><div>n = <b id="w17n">0</b></div></div>
+  <div class="btnrow"><button class="btn" id="w17p1">预设：线性</button><button class="btn" id="w17p2">预设：弯曲</button><button class="btn" id="w17p3">预设：离群</button><button class="btn" id="w17clr">清空</button></div>
+  <p class="note">试试：弯曲数据的 R² 也可能不低——再次印证「先画图」。</p>
+</section>
+
+<section class="card" id="c36">
+  <div class="badge">7.5 · 展望</div>
+  <h2>多元回归与前路</h2>
+  <p class="lead">成绩当然不只取决于学习时长。让多个自变量同台：</p>
+  <div class="formula-hero" style="font-size:clamp(18px,5vw,24px)"><span class="math" data-tex="y = w_1 x_1 + w_2 x_2 + \cdots + w_k x_k + b">y = w₁x₁ + w₂x₂ + … + wₖxₖ + b</span></div>
+  <p class="lead" style="font-size:15.5px">例如：x₁=学习时长、x₂=睡眠时长、x₃=出勤率 → 成绩。每个 wⱼ 的含义变为「<b>其他变量不变时</b>，xⱼ 每增 1 单位，y 平均变 wⱼ」。</p>
+  <p class="note">你今天学的一切原封不动地适用：同样的 MSE 损失、同样的「导数为零」解析解（矩阵形式的正规方程）、同样的梯度下降。往后的路一句话：<b style="color:var(--ink)">线性回归 → 逻辑回归（分类）→ 神经网络（把线性叠出弯来）</b>。</p>
+</section>
+
+<section class="card" id="c37">
+  <div class="badge">7.6 · 总结</div>
+  <h2>知识地图</h2>
+  <div class="kmap">
+    <div><span class="box">问题</span><span class="arr">→</span>x 能否预测 y？先画<span class="box" style="border-color:var(--sub);color:var(--sub)">散点图</span>、看相关系数 r</div>
+    <div><span class="box">模型</span><span class="arr">→</span><span class="math" data-tex="\hat{y}=wx+b">ŷ = wx + b</span>（w 斜率、b 截距）</div>
+    <div><span class="box">损失</span><span class="arr">→</span>MSE：残差平方的平均，越小越好</div>
+    <div><span class="box">求解</span><span class="arr">→</span>① 最小二乘公式（一步）② 梯度下降（迭代）</div>
+    <div><span class="box">评价</span><span class="arr">→</span>R² 看解释力，残差图做体检</div>
+    <div><span class="box">陷阱</span><span class="arr">→</span>异常值 · 别外推 · 相关≠因果 · 先画图</div>
+  </div>
+  <p class="note">六步闭环——问题、模型、损失、求解、评价、警惕。这个骨架也正是几乎所有机器学习方法的骨架。</p>
+</section>
+
+<section class="card" id="c38">
+  <div class="badge">7.7 · 随堂小测 · 交互 W18</div>
+  <h2>随堂小测</h2>
+  <div id="quizBody"></div>
+  <div class="btnrow" id="quizNav"></div>
+</section>
+
+</main>
+
+<script>
+'use strict';
+/* ================= 数据（离线硬编码，保证一致性） ================= */
+const DATA=[[2,48],[3,55],[3.5,50],[4,58],[5,60],[5.5,66],[6,61],[7,70],[7.5,68],[8,75],[9,73],[9.5,80],[10,78],[11,85],[12,83],[12.5,90],[13,88],[14,94]];
+const N=DATA.length, W_STAR=3.7245, B_STAR=41.7363, MX=7.9167, MY=71.2222, MSE_STAR=6.2726;
+/* 固定“噪声”数组（离线生成，非运行时随机） */
+const Z=[0.52,-1.13,0.28,-0.47,1.21,-0.85,0.05,0.93,-1.42,0.66,-0.21,1.05,-0.62,0.38,-1.02,0.74,-0.33,0.11,1.32,-0.58,0.44,-0.91,0.19,0.81,-1.24,0.57,-0.06,0.98,-0.72,0.31];
+const MINI=[[1,50],[2,55],[3,58],[4,66],[5,71]]; /* W9 迷你数据：x̄=3 ȳ=60 分子=53 分母=10 */
+const ANS={ x1:[10,8,13,9,11,14,6,4,12,7,5], y1:[8.04,6.95,7.58,8.81,8.33,9.96,7.24,4.26,10.84,4.82,5.68],
+ y2:[9.14,8.14,8.74,8.77,9.26,8.10,6.13,3.10,9.13,7.26,4.74], y3:[7.46,6.77,12.74,7.11,7.81,8.84,6.08,5.39,8.15,6.42,5.73],
+ x4:[8,8,8,8,8,8,8,19,8,8,8], y4:[6.58,5.76,7.71,8.84,8.47,7.04,5.25,12.50,5.56,7.91,6.89]};
+const C={blue:'#2563EB',blueSoft:'#93B4F5',orange:'#EA580C',red:'#D03B3B',green:'#0CA30C',gray:'#6B7280',hair:'#E5E7EB',faint:'#9CA3AF',ink:'#1F2937'};
+
+function mseOf(w,b,d){d=d||DATA;let s=0;for(const[x,y]of d)s+=(y-(w*x+b))**2;return s/d.length;}
+function fit(d){const n=d.length;let mx=0,my=0;for(const[x,y]of d){mx+=x;my+=y;}mx/=n;my/=n;
+ let num=0,den=0,sst=0;for(const[x,y]of d){num+=(x-mx)*(y-my);den+=(x-mx)**2;sst+=(y-my)**2;}
+ if(den===0)return null;const w=num/den,b=my-w*mx;let sse=0;for(const[x,y]of d)sse+=(y-(w*x+b))**2;
+ return {w,b,mx,my,r2:sst?1-sse/sst:1,mse:sse/n};}
+function grad(w,b,d){d=d||DATA;let gw=0,gb=0;for(const[x,y]of d){const e=y-(w*x+b);gw-=2*x*e;gb-=2*e;}return[gw/d.length,gb/d.length];}
+const fmt=(v,k)=>Number(v).toFixed(k===undefined?2:k);
+
+/* ================= SVG 工具 ================= */
+const NS='http://www.w3.org/2000/svg';
+function E(t,at,pa){const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);if(pa)pa.appendChild(e);return e;}
+function mkChart(sel,o){const host=document.querySelector(sel);const svg=E('svg',{viewBox:'0 0 '+o.vw+' '+o.vh,role:'img','aria-label':o.label||'图表'});host.appendChild(svg);
+ const p=o.pad||{l:34,r:10,t:10,b:26};
+ const sx=x=>p.l+(x-o.x0)/(o.x1-o.x0)*(o.vw-p.l-p.r);
+ const sy=y=>o.vh-p.b-(y-o.y0)/(o.y1-o.y0)*(o.vh-p.b-p.t);
+ if(!o.noAxis){
+  E('line',{x1:p.l,y1:o.vh-p.b,x2:o.vw-p.r,y2:o.vh-p.b,stroke:'#C9CDD4','stroke-width':1},svg);
+  E('line',{x1:p.l,y1:p.t,x2:p.l,y2:o.vh-p.b,stroke:'#C9CDD4','stroke-width':1},svg);
+  (o.xt||[]).forEach(v=>{E('line',{x1:sx(v),y1:o.vh-p.b,x2:sx(v),y2:p.t,stroke:C.hair,'stroke-width':.5},svg);
+   const t=E('text',{x:sx(v),y:o.vh-p.b+14,'text-anchor':'middle','font-size':9,fill:C.faint},svg);t.textContent=v;});
+  (o.yt||[]).forEach(v=>{E('line',{x1:p.l,y1:sy(v),x2:o.vw-p.r,y2:sy(v),stroke:C.hair,'stroke-width':.5},svg);
+   const t=E('text',{x:p.l-4,y:sy(v)+3,'text-anchor':'end','font-size':9,fill:C.faint},svg);t.textContent=v;});
+  if(o.xl){const t=E('text',{x:o.vw-p.r,y:o.vh-p.b-4,'text-anchor':'end','font-size':10,fill:C.gray},svg);t.textContent=o.xl;}
+  if(o.yl){const t=E('text',{x:p.l+4,y:p.t+9,'font-size':10,fill:C.gray},svg);t.textContent=o.yl;}
+ }
+ return {svg,sx,sy,o,p,host};}
+function dots(c,pts,at){return pts.map(([x,y])=>E('circle',Object.assign({cx:c.sx(x),cy:c.sy(y),r:4,fill:C.blue},at||{}),c.svg));}
+function lineSeg(c,w,b,x0,x1,at){return E('line',Object.assign({x1:c.sx(x0),y1:c.sy(w*x0+b),x2:c.sx(x1),y2:c.sy(w*x1+b),stroke:C.blue,'stroke-width':2,'stroke-linecap':'round'},at||{}),c.svg);}
+function clampLine(el,c,w,b,x0,x1){ /* 数值裁剪，防发散时画出天际 */
+ const y0=Math.max(c.o.y0-50,Math.min(c.o.y1+50,w*x0+b)),y1=Math.max(c.o.y0-50,Math.min(c.o.y1+50,w*x1+b));
+ el.setAttribute('x1',c.sx(x0));el.setAttribute('y1',c.sy(y0));el.setAttribute('x2',c.sx(x1));el.setAttribute('y2',c.sy(y1));}
+
+/* ================= 导航 ================= */
+const deck=document.getElementById('deck'), cards=[...document.querySelectorAll('.card')];
+const TOTAL=cards.length;
+const prog=document.getElementById('progress'), counter=document.getElementById('counter');
+let cur=0;
+function cardH(){return deck.clientHeight;}
+function goto(i){i=Math.max(0,Math.min(TOTAL-1,i));deck.scrollTo({top:i*cardH(),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+deck.addEventListener('scroll',()=>{const i=Math.round(deck.scrollTop/cardH());
+ if(i!==cur&&i>=0&&i<TOTAL){cur=i;counter.textContent=(i+1)+' / '+TOTAL;}
+ prog.style.width=(deck.scrollTop/((TOTAL-1)*cardH())*100)+'%';},{passive:true});
+addEventListener('keydown',e=>{
+ if(e.target.matches('input,textarea'))return;
+ if(e.key==='ArrowDown'||e.key==='PageDown'){e.preventDefault();goto(cur+1);}
+ else if(e.key==='ArrowUp'||e.key==='PageUp'){e.preventDefault();goto(cur-1);}
+ else if(e.key==='Home'){e.preventDefault();goto(0);}
+ else if(e.key==='End'){e.preventDefault();goto(TOTAL-1);}});
+/* 目录 */
+const toc=document.getElementById('toc');
+const CH=[[0,'封面 · 线性回归'],[1,'第 1 章 · 问题与数据'],[5,'第 2 章 · 用直线描述关系'],[9,'第 3 章 · 衡量误差'],[15,'第 4 章 · 一步到位：最小二乘法'],[20,'第 5 章 · 另一条路：梯度下降'],[26,'第 6 章 · 模型好不好'],[30,'第 7 章 · 陷阱与实战'],[37,'随堂小测']];
+const tl=document.getElementById('tocList');
+CH.forEach(([i,name])=>{const b=document.createElement('button');b.className='btn item';b.textContent=name;
+ b.onclick=()=>{toc.classList.remove('open');goto(i);};tl.appendChild(b);});
+document.getElementById('tocBtn').onclick=()=>toc.classList.add('open');
+document.getElementById('tocClose').onclick=()=>toc.classList.remove('open');
+document.querySelectorAll('[data-open-toc]').forEach(b=>b.onclick=()=>toc.classList.add('open'));
+document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>goto(+b.dataset.goto));
+
+/* ================= KaTeX：双 CDN + Unicode 后备 ================= */
+(function(){
+ const CDN=[['https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css','https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js'],
+            ['https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css','https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js']];
+ let i=0;
+ function tryLoad(){ if(i>=CDN.length)return; /* 都失败：保留 Unicode 后备 */
+  const [css,js]=CDN[i++];
+  const l=document.createElement('link');l.rel='stylesheet';l.href=css;document.head.appendChild(l);
+  const s=document.createElement('script');s.src=js;s.async=true;
+  s.onload=()=>{document.querySelectorAll('.math').forEach(el=>{
+    try{katex.render(el.dataset.tex,el,{throwOnError:false});}catch(e){}});};
+  s.onerror=tryLoad; document.head.appendChild(s);}
+ tryLoad();})();
+
+/* ================= C03 数据表 ================= */
+(function(){const half=9;let h='<table class="data"><tr><th>#</th><th>时长 h</th><th>成绩</th><th style="border-left:1px solid var(--hair)">#</th><th>时长 h</th><th>成绩</th></tr>';
+ for(let i=0;i<half;i++){const a=DATA[i],b=DATA[i+half];
+  h+='<tr><td>'+(i+1)+'</td><td>'+a[0]+'</td><td>'+a[1]+'</td><td style="border-left:1px solid var(--hair)">'+(i+10)+'</td><td>'+b[0]+'</td><td>'+b[1]+'</td></tr>';}
+ document.getElementById('tbl3').innerHTML=h+'</table>';})();
+
+/* ================= C04 散点图（入场动画） ================= */
+(function(){const c=mkChart('#ch4',{vw:400,vh:280,x0:0,x1:16,y0:40,y1:100,xt:[0,4,8,12,16],yt:[40,60,80,100],xl:'每周学习时长（小时）',yl:'期末成绩（分）',label:'18 名同学的散点图'});
+ const g=E('g',{class:'fly'},c.svg);
+ DATA.forEach(([x,y],i)=>{const d=E('circle',{cx:c.sx(x),cy:c.sy(y),r:4.5,fill:C.blue,class:'pt'},g);d.style.transitionDelay=(i*55)+'ms';});
+ const t1=E('text',{x:c.sx(3),y:c.sy(92),'font-size':11,fill:C.gray},c.svg);t1.textContent='y：因变量（被预测）↑';
+ const t2=E('text',{x:c.sx(9),y:c.sy(44),'font-size':11,fill:C.gray},c.svg);t2.textContent='x：自变量（用来预测）→';
+ new IntersectionObserver((es,ob)=>{es.forEach(e=>{if(e.isIntersecting){g.classList.add('seen');ob.disconnect();}});},{threshold:.4}).observe(document.getElementById('c4'));})();
+
+/* ================= C05 W1 相关性探索器 ================= */
+(function(){const c=mkChart('#ch5',{vw:400,vh:210,x0:-3,x1:3,y0:-3,y1:3,xt:[],yt:[],label:'相关性演示散点'});
+ const XS=Z.slice(0,30).map((z,i)=>(i/29)*5-2.5+z*.12); /* 固定横坐标 */
+ const ps=XS.map(()=>E('circle',{r:3.5,fill:C.blue},c.svg));
+ const out=document.getElementById('w1out'),desc=document.getElementById('w1desc');
+ function draw(r){XS.forEach((x,i)=>{const y=r*x+Math.sqrt(Math.max(0,1-r*r))*Z[(i*7)%30]*1.1;
+   ps[i].setAttribute('cx',c.sx(x));ps[i].setAttribute('cy',c.sy(Math.max(-2.9,Math.min(2.9,y))));});
+  out.textContent=fmt(r);const a=Math.abs(r);
+  desc.innerHTML=(r>=0?'<b style="color:var(--blue)">正相关</b>（x 增 y 增）':'<b style="color:var(--orange)">负相关</b>（x 增 y 减）')+' · 强度：'+
+   (a>.85?'很强，几乎成线':a>.5?'中等，趋势明显但松散':a>.2?'弱，隐约可辨':'≈ 无相关，一团云');}
+ const sl=document.getElementById('w1r');sl.addEventListener('input',()=>draw(sl.value/100));draw(.9);
+ /* 三联缩略图 */
+ const m=mkChart('#ch5mini',{vw:400,vh:110,noAxis:true,x0:0,x1:1,y0:0,y1:1,pad:{l:0,r:0,t:0,b:0},label:'正/负/无相关三例'});
+ [[0.95,'r≈+0.95',0],[-0.95,'r≈−0.95',1],[0,'r≈0',2]].forEach(([r,lab,k])=>{
+  const ox=k*136,sc=(v,rg)=>ox+8+ (v+3)/6*120;
+  E('rect',{x:ox+2,y:2,width:132,height:86,fill:'none',stroke:C.hair,rx:8},m.svg);
+  XS.forEach((x,i)=>{const y=r*x+Math.sqrt(Math.max(0,1-r*r))*Z[(i*7)%30]*1.1;
+   E('circle',{cx:ox+8+(x+3)/6*120,cy:76-(Math.max(-2.9,Math.min(2.9,y))+3)/6*66,r:2.2,fill:C.blue},m.svg);});
+  const t=E('text',{x:ox+68,y:104,'text-anchor':'middle','font-size':11,fill:C.gray},m.svg);t.textContent=lab;});})();
+
+/* ================= C07 模型静态图 ================= */
+(function(){const c=mkChart('#ch7',{vw:400,vh:230,x0:0,x1:16,y0:0,y1:110,xt:[0,4,8,12,16],yt:[0,50,100],xl:'x',yl:'ŷ',label:'线性模型示意'});
+ dots(c,DATA,{fill:C.blueSoft,r:3.5});
+ lineSeg(c,W_STAR,B_STAR,0,16);
+ E('circle',{cx:c.sx(0),cy:c.sy(B_STAR),r:5,fill:C.orange},c.svg);
+ const tb=E('text',{x:c.sx(.5),y:c.sy(B_STAR)+18,'font-size':12,fill:C.orange,'font-weight':600},c.svg);tb.textContent='b：x=0 的起点';
+ E('path',{d:'M '+c.sx(9)+' '+c.sy(9*W_STAR+B_STAR)+' h 40',stroke:C.gray,'stroke-dasharray':'3 3',fill:'none'},c.svg);
+ E('path',{d:'M '+(c.sx(9)+40)+' '+c.sy(9*W_STAR+B_STAR)+' L '+(c.sx(9)+40)+' '+(c.sy(9*W_STAR+B_STAR)-16),stroke:C.gray,'stroke-dasharray':'3 3',fill:'none'},c.svg);
+ const tw=E('text',{x:c.sx(9)+8,y:c.sy(9*W_STAR+B_STAR)-20,'font-size':12,fill:C.blue,'font-weight':600},c.svg);tw.textContent='w：倾斜程度';})();
+
+/* ================= C08 W2 参数实验台 ================= */
+(function(){const c=mkChart('#ch8',{vw:400,vh:220,x0:0,x1:16,y0:0,y1:110,xt:[0,4,8,12,16],yt:[0,50,100],xl:'时长',yl:'预测成绩',label:'参数实验台'});
+ const ln=lineSeg(c,3.5,40,0,16);const bd=E('circle',{cx:c.sx(0),cy:c.sy(40),r:5,fill:C.orange},c.svg);
+ const say=document.getElementById('w2say');
+ function up(){const w=document.getElementById('w2w').value/10,b=+document.getElementById('w2b').value;
+  document.getElementById('w2wo').textContent=fmt(w,1);document.getElementById('w2bo').textContent=b;
+  clampLine(ln,c,w,b,0,16);bd.setAttribute('cy',c.sy(Math.min(110,b)));
+  say.innerHTML='解读：每多学 1 小时 → 成绩平均 <b style="color:var(--blue)">'+(w>=0?'+':'−')+fmt(Math.abs(w),1)+' 分</b>'+(w<0?'（负斜率：学得越多分越低，显然不合理）':'')+'；一点不学（x=0）→ 预测 <b style="color:var(--orange)">'+b+' 分</b>。';}
+ ['w2w','w2b'].forEach(id=>document.getElementById(id).addEventListener('input',up));up();})();
+
+/* ================= C09 W3 凭手感拟合 ================= */
+const USER={w:2,b:60};
+(function(){const c=mkChart('#ch9',{vw:400,vh:230,x0:0,x1:16,y0:30,y1:110,xt:[0,4,8,12,16],yt:[40,70,100],xl:'时长',yl:'成绩',label:'手动拟合'});
+ dots(c,DATA);const ln=lineSeg(c,2,60,0,16,{stroke:C.gray,'stroke-dasharray':'6 4'});
+ function up(){USER.w=+document.getElementById('w3w').value/10;USER.b=+document.getElementById('w3b').value;
+  document.getElementById('w3wo').textContent=fmt(USER.w,1);document.getElementById('w3bo').textContent=USER.b;
+  clampLine(ln,c,USER.w,USER.b,0,16);}
+ ['w3w','w3b'].forEach(id=>document.getElementById(id).addEventListener('input',up));up();})();
+
+/* ================= C11 W4 残差开关 ================= */
+(function(){const c=mkChart('#ch11',{vw:400,vh:240,x0:0,x1:16,y0:40,y1:100,xt:[0,4,8,12,16],yt:[40,70,100],xl:'时长',yl:'成绩',label:'残差示意'});
+ const g=E('g',{},c.svg);
+ DATA.forEach(([x,y])=>E('line',{x1:c.sx(x),y1:c.sy(y),x2:c.sx(x),y2:c.sy(W_STAR*x+B_STAR),stroke:C.orange,'stroke-width':2},g));
+ lineSeg(c,W_STAR,B_STAR,1,15);dots(c,DATA);
+ const btn=document.getElementById('w4btn');let on=true;
+ btn.onclick=()=>{on=!on;g.style.display=on?'':'none';btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on);btn.textContent=on?'显示残差 ✓':'显示残差';};})();
+
+/* ================= C12 W5 |e| vs e² ================= */
+(function(){const pts=[[1,52],[2,50],[3,66],[4,60],[5,76]],w=5,b=45;
+ const c=mkChart('#ch12',{vw:400,vh:230,x0:0,x1:6,y0:40,y1:85,xt:[1,2,3,4,5],yt:[50,65,80],label:'绝对值与平方对比'});
+ const gAbs=E('g',{},c.svg),gSq=E('g',{},c.svg);gSq.style.display='none';
+ pts.forEach(([x,y])=>{const yh=w*x+b,e=y-yh;
+  E('line',{x1:c.sx(x),y1:c.sy(y),x2:c.sx(x),y2:c.sy(yh),stroke:C.orange,'stroke-width':2.5},gAbs);
+  const t=E('text',{x:c.sx(x)+6,y:(c.sy(y)+c.sy(yh))/2+4,'font-size':10,fill:C.orange},gAbs);t.textContent='|'+Math.abs(e)+'|';
+  const side=Math.abs(c.sy(y)-c.sy(yh));
+  E('rect',{x:c.sx(x)-(e>0?side:0),y:Math.min(c.sy(y),c.sy(yh)),width:side,height:side,fill:C.orange,'fill-opacity':.28,stroke:C.orange},gSq);
+  const t2=E('text',{x:c.sx(x)+4,y:Math.min(c.sy(y),c.sy(yh))-3,'font-size':10,fill:C.orange},gSq);t2.textContent=e+'²='+(e*e);});
+ lineSeg(c,w,b,0.3,5.7);dots(c,pts);
+ const bA=document.getElementById('w5abs'),bS=document.getElementById('w5sq');
+ bA.onclick=()=>{gAbs.style.display='';gSq.style.display='none';bA.classList.add('on');bS.classList.remove('on');};
+ bS.onclick=()=>{gAbs.style.display='none';gSq.style.display='';bS.classList.add('on');bA.classList.remove('on');};})();
+
+/* ================= C13 W6 MSE 实时 ================= */
+(function(){const c=mkChart('#ch13',{vw:400,vh:200,x0:0,x1:16,y0:30,y1:110,xt:[0,8,16],yt:[40,70,100],label:'MSE 实时演示'});
+ const gr=E('g',{},c.svg);dots(c,DATA,{r:3.5});const ln=lineSeg(c,2,60,0,16);
+ function up(){const w=+document.getElementById('w6w').value/10,b=+document.getElementById('w6b').value;
+  document.getElementById('w6wo').textContent=fmt(w,1);document.getElementById('w6bo').textContent=b;
+  clampLine(ln,c,w,b,0,16);gr.innerHTML='';
+  DATA.forEach(([x,y])=>E('line',{x1:c.sx(x),y1:c.sy(y),x2:c.sx(x),y2:c.sy(Math.max(30,Math.min(110,w*x+b))),stroke:C.orange,'stroke-width':1.5,'stroke-opacity':.7},gr));
+  const m=mseOf(w,b);document.getElementById('w6mse').textContent=fmt(m,1);
+  document.getElementById('w6fill').style.width=Math.min(100,m/400*100)+'%';
+  document.getElementById('w6fill').style.background=m<15?C.green:C.orange;}
+ ['w6w','w6b'].forEach(id=>document.getElementById(id).addEventListener('input',up));up();})();
+
+/* ================= C14 W7 损失曲线 ================= */
+(function(){const L=mkChart('#ch14',{vw:400,vh:220,noAxis:true,x0:0,x1:1,y0:0,y1:1,pad:{l:0,r:0,t:0,b:0},label:'损失曲线双视图'});
+ /* 左：数据面板 */
+ const cl={sx:x=>10+x/16*175,sy:y=>190-(y-30)/80*170};
+ E('rect',{x:4,y:8,width:188,height:194,fill:'none',stroke:C.hair,rx:8},L.svg);
+ DATA.forEach(([x,y])=>E('circle',{cx:cl.sx(x),cy:cl.sy(y),r:3,fill:C.blueSoft},L.svg));
+ const ln=E('line',{stroke:C.blue,'stroke-width':2},L.svg);
+ const tl=E('text',{x:98,y:216,'text-anchor':'middle','font-size':10,fill:C.gray},L.svg);tl.textContent='数据空间（b 固定 41.7）';
+ /* 右：J(w) 抛物线 */
+ const jmax=mseOf(0,B_STAR);
+ const cr={sx:w=>215+w/7.5*175,sy:j=>190-j/jmax*170};
+ E('rect',{x:208,y:8,width:188,height:194,fill:'none',stroke:C.hair,rx:8},L.svg);
+ let d='';for(let w=0;w<=7.5;w+=.15)d+=(d?' L ':'M ')+cr.sx(w)+' '+cr.sy(mseOf(w,B_STAR));
+ E('path',{d,stroke:C.orange,'stroke-width':2,fill:'none'},L.svg);
+ const dot=E('circle',{r:6,fill:C.blue,stroke:'#fff','stroke-width':2},L.svg);
+ E('circle',{cx:cr.sx(W_STAR),cy:cr.sy(MSE_STAR),r:3,fill:C.green},L.svg);
+ const tr=E('text',{x:302,y:216,'text-anchor':'middle','font-size':10,fill:C.gray},L.svg);tr.textContent='损失 J(w) — 绿点=碗底';
+ function up(){const w=+document.getElementById('w7w').value/10;document.getElementById('w7wo').textContent=fmt(w,1);
+  const y0=Math.max(30,Math.min(110,B_STAR)),y1=Math.max(30,Math.min(110,16*w+B_STAR));
+  ln.setAttribute('x1',cl.sx(0));ln.setAttribute('y1',cl.sy(y0));ln.setAttribute('x2',cl.sx(16));ln.setAttribute('y2',cl.sy(y1));
+  dot.setAttribute('cx',cr.sx(w));dot.setAttribute('cy',cr.sy(mseOf(w,B_STAR)));}
+ document.getElementById('w7w').addEventListener('input',up);up();})();
+
+/* ================= 损失地形工具（W8 / W11 共用） ================= */
+function heatPanel(svg,box,onProbe){ /* box:{x,y,w,h} 参数域 w∈[0,8] b∈[0,100] */
+ const P={w0:0,w1:8,b0:0,b1:100};
+ const px=w=>box.x+(w-P.w0)/(P.w1-P.w0)*box.w, py=b=>box.y+box.h-(b-P.b0)/(P.b1-P.b0)*box.h;
+ const lo=Math.log10(MSE_STAR),hi=Math.log10(mseOf(8,100));
+ const NX=32,NY=24;
+ for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){
+  const w=P.w0+(i+.5)/NX*(P.w1-P.w0), b=P.b0+(j+.5)/NY*(P.b1-P.b0);
+  let t=(Math.log10(mseOf(w,b))-lo)/(hi-lo);t=Math.max(0,Math.min(1,t));
+  const mix=(a,bv)=>Math.round(a+(bv-a)*t);
+  E('rect',{x:box.x+i/NX*box.w,y:py(P.b0+(j+1)/NY*(P.b1-P.b0)),width:box.w/NX+.5,height:box.h/NY+.5,
+   fill:'rgb('+mix(13,232)+','+mix(54,240)+','+mix(107,254)+')'},svg);}
+ const star=E('text',{x:px(W_STAR),y:py(B_STAR)+4,'text-anchor':'middle','font-size':13,fill:'#fff'},svg);star.textContent='★';
+ E('rect',{x:box.x,y:box.y,width:box.w,height:box.h,fill:'none',stroke:C.hair},svg);
+ if(onProbe){const cover=E('rect',{x:box.x,y:box.y,width:box.w,height:box.h,fill:'transparent',style:'touch-action:none;cursor:crosshair'},svg);
+  const pt=svg.ownerSVGElement===null?svg:svg;
+  function ev2wb(e){const r=cover.getBoundingClientRect();
+   const w=P.w0+(e.clientX-r.left)/r.width*(P.w1-P.w0), b=P.b1-(e.clientY-r.top)/r.height*(P.b1-P.b0);
+   return [Math.max(0,Math.min(8,w)),Math.max(0,Math.min(100,b))];}
+  cover.addEventListener('pointerdown',e=>{cover.setPointerCapture(e.pointerId);onProbe(...ev2wb(e));});
+  cover.addEventListener('pointermove',e=>{if(e.buttons)onProbe(...ev2wb(e));});}
+ return {px,py};}
+
+/* ================= C15 W8 损失地形 ================= */
+(function(){const L=mkChart('#ch15',{vw:400,vh:230,noAxis:true,x0:0,x1:1,y0:0,y1:1,pad:{l:0,r:0,t:0,b:0},label:'损失地形'});
+ const cl={sx:x=>10+x/16*175,sy:y=>190-(y-20)/90*172};
+ E('rect',{x:4,y:6,width:188,height:196,fill:'none',stroke:C.hair,rx:8},L.svg);
+ DATA.forEach(([x,y])=>E('circle',{cx:cl.sx(x),cy:cl.sy(y),r:3,fill:C.blueSoft},L.svg));
+ const ln=E('line',{stroke:C.blue,'stroke-width':2},L.svg);
+ const t1=E('text',{x:98,y:218,'text-anchor':'middle','font-size':10,fill:C.gray},L.svg);t1.textContent='数据空间';
+ const t2=E('text',{x:302,y:218,'text-anchor':'middle','font-size':10,fill:C.gray},L.svg);t2.textContent='参数空间 (w→,b↑) 深=低';
+ const probe=E('circle',{r:6,fill:'none',stroke:C.orange,'stroke-width':2.5},L.svg);
+ const hp=heatPanel(L.svg,{x:208,y:6,w:188,h:196},(w,b)=>set(w,b));
+ L.svg.appendChild(probe);
+ function set(w,b){probe.setAttribute('cx',hp.px(w));probe.setAttribute('cy',hp.py(b));
+  const y0=Math.max(20,Math.min(110,b)),y1=Math.max(20,Math.min(110,16*w+b));
+  ln.setAttribute('x1',cl.sx(0));ln.setAttribute('y1',cl.sy(y0));ln.setAttribute('x2',cl.sx(16));ln.setAttribute('y2',cl.sy(y1));
+  document.getElementById('w8w').textContent=fmt(w,2);document.getElementById('w8b').textContent=fmt(b,1);
+  document.getElementById('w8j').textContent=fmt(mseOf(w,b),1);}
+ set(1.5,80);})();
+
+/* ================= C19 W9 步进计算器 ================= */
+(function(){let h='<table class="data"><tr><th>i</th><th>xᵢ</th><th>yᵢ</th><th>xᵢ−x̄</th><th>yᵢ−ȳ</th><th>积</th><th>(xᵢ−x̄)²</th></tr>';
+ MINI.forEach(([x,y])=>{h+='<tr><td>'+''+'</td><td>'+x+'</td><td>'+y+'</td><td>'+(x-3)+'</td><td>'+(y-60)+'</td><td>'+((x-3)*(y-60))+'</td><td>'+((x-3)**2)+'</td></tr>';});
+ document.getElementById('tbl19').innerHTML=h+'</table>';
+ const steps=['① 均值 x̄ = (1+2+3+4+5)/5 = <b>3</b>','② 均值 ȳ = (50+55+58+66+71)/5 = <b>60</b>',
+  '③ 分子 Σ(xᵢ−x̄)(yᵢ−ȳ) = 20+5+0+6+22 = <b style="color:var(--blue)">53</b>',
+  '④ 分母 Σ(xᵢ−x̄)² = 4+1+0+1+4 = <b style="color:var(--orange)">10</b>',
+  '⑤ w* = 53 / 10 = <b style="color:var(--blue)">5.3</b>（每多学 1 小时 ≈ +5.3 分）',
+  '⑥ b* = 60 − 5.3×3 = <b style="color:var(--orange)">44.1</b> → 最终模型：ŷ = 5.3x + 44.1 ✅'];
+ let k=0;const box=document.getElementById('w9steps');
+ function render(){box.innerHTML=steps.slice(0,k).map(s=>'<div>'+s+'</div>').join('')||'<div style="color:var(--sub)">目标：ŷ = w*x + b*，共 6 步。</div>';
+  document.getElementById('w9next').textContent=k>=steps.length?'完成 ✓':'下一步 →';}
+ document.getElementById('w9next').onclick=()=>{if(k<steps.length)k++;render();};
+ document.getElementById('w9reset').onclick=()=>{k=0;render();};render();})();
+
+/* ================= C20 W10 最优 vs 手调 ================= */
+(function(){const c=mkChart('#ch20',{vw:400,vh:230,x0:0,x1:16,y0:30,y1:110,xt:[0,4,8,12,16],yt:[40,70,100],xl:'时长',yl:'成绩',label:'最优线与手调线对比'});
+ dots(c,DATA,{r:3.5});
+ const uln=lineSeg(c,2,60,0,16,{stroke:C.gray,'stroke-dasharray':'6 4'});
+ lineSeg(c,W_STAR,B_STAR,0,16);
+ E('line',{x1:c.sx(MX)-7,y1:c.sy(MY),x2:c.sx(MX)+7,y2:c.sy(MY),stroke:C.gray,'stroke-width':2},c.svg);
+ E('line',{x1:c.sx(MX),y1:c.sy(MY)-7,x2:c.sx(MX),y2:c.sy(MY)+7,stroke:C.gray,'stroke-width':2},c.svg);
+ const t=E('text',{x:c.sx(MX)+10,y:c.sy(MY)-8,'font-size':10,fill:C.gray},c.svg);t.textContent='(x̄, ȳ)';
+ new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){
+  clampLine(uln,c,USER.w,USER.b,0,16);
+  document.getElementById('w10user').textContent=fmt(mseOf(USER.w,USER.b),1);}});},{threshold:.3}).observe(document.getElementById('c20'));})();
+
+/* ================= C22 下山类比 ================= */
+(function(){const c=mkChart('#ch22',{vw:400,vh:210,noAxis:true,x0:0,x1:1,y0:0,y1:1,pad:{l:0,r:0,t:0,b:0},label:'下山类比图'});
+ const f=x=>150-110*Math.exp(-(((x-200)/120)**2)); let d='';
+ for(let x=20;x<=380;x+=8)d+=(d?' L ':'M ')+x+' '+(190-(190-f(x)));
+ /* 碗形曲线 */ d='';for(let x=20;x<=380;x+=8){const y=60+120*((x-200)/180)**2;d+=(d?' L ':'M ')+x+' '+y;}
+ E('path',{d,stroke:C.orange,'stroke-width':2.5,fill:'none'},c.svg);
+ const bx=90,by=60+120*((bx-200)/180)**2;
+ E('circle',{cx:bx,cy:by-8,r:9,fill:C.blue},c.svg);
+ E('path',{d:'M '+(bx+14)+' '+(by+2)+' l 30 22 m 0 0 l -10 -3 m 10 3 l -3 -10',stroke:C.green,'stroke-width':2.5,fill:'none','stroke-linecap':'round'},c.svg);
+ const t1=E('text',{x:bx-4,y:by-24,'font-size':11,fill:C.blue,'font-weight':600},c.svg);t1.textContent='你（当前参数）';
+ const t2=E('text',{x:bx+40,y:by+44,'font-size':11,fill:C.green,'font-weight':600},c.svg);t2.textContent='沿坡度反方向走一步';
+ const t3=E('text',{x:200,y:190,'text-anchor':'middle','font-size':11,fill:C.gray},c.svg);t3.textContent='谷底 = 损失最小 = 最优参数';
+ E('circle',{cx:200,cy:60,r:4,fill:C.green},c.svg);})();
+
+/* ================= C24 W11 梯度下降动画 ================= */
+function gdView(sel,statCb){ /* 返回引擎，供 W11 使用 */
+ const L=mkChart(sel,{vw:400,vh:230,noAxis:true,x0:0,x1:1,y0:0,y1:1,pad:{l:0,r:0,t:0,b:0},label:'梯度下降双视图'});
+ const cl={sx:x=>10+x/16*175,sy:y=>190-(y-20)/90*172};
+ E('rect',{x:4,y:6,width:188,height:196,fill:'none',stroke:C.hair,rx:8},L.svg);
+ DATA.forEach(([x,y])=>E('circle',{cx:cl.sx(x),cy:cl.sy(y),r:3,fill:C.blueSoft},L.svg));
+ const ln=E('line',{stroke:C.blue,'stroke-width':2},L.svg);
+ const hp=heatPanel(L.svg,{x:208,y:6,w:188,h:196},null);
+ const trail=E('polyline',{fill:'none',stroke:C.orange,'stroke-width':1.5},L.svg);
+ const head=E('circle',{r:5,fill:C.orange,stroke:'#fff','stroke-width':1.5},L.svg);
+ const t1=E('text',{x:98,y:218,'text-anchor':'middle','font-size':10,fill:C.gray},L.svg);t1.textContent='数据空间';
+ const t2=E('text',{x:302,y:218,'text-anchor':'middle','font-size':10,fill:C.gray},L.svg);t2.textContent='参数轨迹 ★=最优';
+ const eng={w:.5,b:30,it:0,pts:[],alpha:.01,dead:false};
+ function draw(){const{w,b}=eng;
+  const y0=Math.max(20,Math.min(110,b)),y1=Math.max(20,Math.min(110,16*w+b));
+  ln.setAttribute('x1',cl.sx(0));ln.setAttribute('y1',cl.sy(y0));ln.setAttribute('x2',cl.sx(16));ln.setAttribute('y2',cl.sy(y1));
+  const cw=Math.max(0,Math.min(8,w)),cb=Math.max(0,Math.min(100,b));
+  eng.pts.push(hp.px(cw)+','+hp.py(cb));if(eng.pts.length>300)eng.pts.shift();
+  trail.setAttribute('points',eng.pts.join(' '));
+  head.setAttribute('cx',hp.px(cw));head.setAttribute('cy',hp.py(cb));
+  if(statCb)statCb(eng);}
+ eng.step=function(){if(eng.dead)return;const[gw,gb]=grad(eng.w,eng.b);
+  eng.w-=eng.alpha*gw;eng.b-=eng.alpha*gb;eng.it++;
+  if(!isFinite(eng.w)||Math.abs(eng.w)>1e4){eng.dead=true;}
+  draw();};
+ eng.reset=function(w0,b0){eng.w=w0===undefined?0.5:w0;eng.b=b0===undefined?30:b0;eng.it=0;eng.pts=[];eng.dead=false;draw();};
+ eng.reset();return eng;}
+(function(){const eng=gdView('#ch24',e=>{
+  document.getElementById('w11it').textContent=e.it;
+  document.getElementById('w11w').textContent=isFinite(e.w)?fmt(e.w):'发散!';
+  document.getElementById('w11b').textContent=isFinite(e.b)?fmt(e.b,1):'发散!';
+  const j=mseOf(e.w,e.b);document.getElementById('w11j').textContent=e.dead?'发散!':(isFinite(j)?fmt(j,1):'∞');});
+ let timer=null;const pb=document.getElementById('w11play');
+ function stop(){clearInterval(timer);timer=null;pb.textContent='▶ 播放';pb.classList.add('primary');}
+ pb.onclick=()=>{if(timer){stop();return;}pb.textContent='⏸ 暂停';
+  timer=setInterval(()=>{eng.step();if(eng.dead||eng.it>400)stop();},110);};
+ document.getElementById('w11step').onclick=()=>eng.step();
+ document.getElementById('w11reset').onclick=()=>{stop();eng.reset();};
+ const sl=document.getElementById('w11a');
+ sl.addEventListener('input',()=>{eng.alpha=sl.value/1000;document.getElementById('w11ao').textContent=fmt(eng.alpha,3);});
+ eng.alpha=.01;})();
+
+/* ================= C25 W12 学习率三命运 ================= */
+(function(){const c=mkChart('#ch25',{vw:400,vh:210,x0:0,x1:80,y0:0,y1:900,xt:[0,20,40,60,80],yt:[0,300,600,900],xl:'迭代步数',yl:'损失 J',label:'学习率对比'});
+ const path=E('path',{stroke:C.blue,'stroke-width':2,fill:'none'},c.svg);
+ E('line',{x1:c.sx(0),y1:c.sy(MSE_STAR),x2:c.sx(80),y2:c.sy(MSE_STAR),stroke:C.green,'stroke-dasharray':'4 4'},c.svg);
+ const tg=E('text',{x:c.sx(78),y:c.sy(MSE_STAR)-5,'text-anchor':'end','font-size':10,fill:C.green},c.svg);tg.textContent='最优 6.3';
+ const notes={s:'🐌 α=0.001：方向对了但步子太碎，80 步几乎还在山腰——训练太慢也是失败。',
+  m:'✓ α=0.012：损失顺畅滑向碗底，几十步内接近收敛。',
+  l:'💥 α=0.020：步子迈过了碗底、越荡越高——损失爆炸发散。学习率不是越大越快！'};
+ function run(a,key,btn){let w=.5,b=30,d='M '+c.sx(0)+' '+c.sy(Math.min(900,mseOf(w,b)));
+  for(let i=1;i<=80;i++){const[gw,gb]=grad(w,b);w-=a*gw;b-=a*gb;
+   let j=mseOf(w,b);if(!isFinite(j))j=1e9;d+=' L '+c.sx(i)+' '+c.sy(Math.min(880,j));}
+  path.setAttribute('d',d);path.setAttribute('stroke',key==='l'?C.red:key==='s'?C.orange:C.blue);
+  document.getElementById('w12note').textContent=notes[key];
+  ['w12s','w12m','w12l'].forEach(id=>document.getElementById(id).classList.toggle('on',id===btn));}
+ document.getElementById('w12s').onclick=()=>run(.001,'s','w12s');
+ document.getElementById('w12m').onclick=()=>run(.012,'m','w12m');
+ document.getElementById('w12l').onclick=()=>run(.02,'l','w12l');
+ run(.012,'m','w12m');})();
+
+/* ================= C28 W13 R² 噪声 ================= */
+(function(){const c=mkChart('#ch28',{vw:400,vh:210,x0:0,x1:16,y0:20,y1:120,xt:[0,8,16],yt:[40,70,100],label:'R² 噪声演示'});
+ const mean=E('line',{stroke:C.gray,'stroke-dasharray':'5 4','stroke-width':1.5},c.svg);
+ const ln=E('line',{stroke:C.blue,'stroke-width':2},c.svg);
+ const ps=DATA.map(()=>E('circle',{r:3.5,fill:C.blue},c.svg));
+ const tm=E('text',{x:c.sx(15.6),y:0,'text-anchor':'end','font-size':10,fill:C.gray},c.svg);tm.textContent='均值线 ȳ';
+ function up(){const s=+document.getElementById('w13n').value/10;
+  const pts=DATA.map(([x],i)=>[x,W_STAR*x+B_STAR+Z[i]*s]);
+  pts.forEach(([x,y],i)=>{ps[i].setAttribute('cx',c.sx(x));ps[i].setAttribute('cy',c.sy(Math.max(21,Math.min(119,y))));});
+  const f=fit(pts);
+  clampLine(ln,c,f.w,f.b,.5,15.5);
+  mean.setAttribute('x1',c.sx(.5));mean.setAttribute('x2',c.sx(15.5));mean.setAttribute('y1',c.sy(f.my));mean.setAttribute('y2',c.sy(f.my));
+  tm.setAttribute('y',c.sy(f.my)-5);
+  document.getElementById('w13o').textContent='R²='+fmt(Math.max(0,f.r2));}
+ document.getElementById('w13n').addEventListener('input',up);up();})();
+
+/* ================= C29 W14 残差诊断三联 ================= */
+(function(){const c=mkChart('#ch29',{vw:400,vh:200,x0:0,x1:16,y0:-12,y1:12,xt:[4,8,12],yt:[-10,0,10],xl:'x',yl:'残差 e',label:'残差诊断'});
+ E('line',{x1:c.sx(0),y1:c.sy(0),x2:c.sx(16),y2:c.sy(0),stroke:C.gray,'stroke-width':1.5,'stroke-dasharray':'5 4'},c.svg);
+ const ps=DATA.map(()=>E('circle',{r:4,fill:C.orange},c.svg));
+ const mk={a:i=>Z[i]*3.5, b:i=>0.32*(DATA[i][0]-8)**2-4.2+Z[i]*1.2, c:i=>Z[i]*(0.15+0.75*DATA[i][0]/2)};
+ const notes={a:'✅ 健康：残差在 0 上下随机散布，无任何形状——直线假设成立。',
+  b:'⚠️ 弯曲（U 形）：残差先正后负再正——真实关系是曲线，该换二次项或其他非线性模型。',
+  c:'⚠️ 喇叭形：x 越大残差越散（方差不齐）——预测的“可信区间”不再一样宽，常见对策是对 y 取对数。'};
+ function show(k){DATA.forEach(([x],i)=>{const e=Math.max(-11,Math.min(11,mk[k](i)));
+   ps[i].setAttribute('cx',c.sx(x));ps[i].setAttribute('cy',c.sy(e));});
+  document.getElementById('w14note').textContent=notes[k];
+  ['w14a','w14b','w14c'].forEach(id=>document.getElementById(id).classList.toggle('on',id==='w14'+k));}
+ ['a','b','c'].forEach(k=>document.getElementById('w14'+k).onclick=()=>show(k));show('a');})();
+
+/* ================= C30 W15 Anscombe ================= */
+(function(){const c=mkChart('#ch30',{vw:400,vh:220,x0:2,x1:20,y0:2,y1:14,xt:[5,10,15,20],yt:[4,8,12],xl:'x',yl:'y',label:'Anscombe 四重奏'});
+ lineSeg(c,.5,3,3,19.5);
+ const ps=ANS.x1.map(()=>E('circle',{r:4.5,fill:C.orange},c.svg));
+ const sets={a:[ANS.x1,ANS.y1,'Ⅰ：正常的线性关系——回归用在这里是恰当的。'],
+  b:[ANS.x1,ANS.y2,'Ⅱ：完美的曲线关系——直线完全用错了模型，残差图会呈 U 形。'],
+  c:[ANS.x1,ANS.y3,'Ⅲ：本是一条完美直线，被一个异常值把回归线拽歪了。'],
+  d:[ANS.x4,ANS.y4,'Ⅳ：几乎所有 x 都相同，斜率全由一个点决定——这样的“规律”不可信。']};
+ function show(k){const[xs,ys,note]=sets[k];
+  xs.forEach((x,i)=>{ps[i].setAttribute('cx',c.sx(x));ps[i].setAttribute('cy',c.sy(ys[i]));});
+  document.getElementById('w15note').textContent=note;
+  ['w15a','w15b','w15c','w15d'].forEach(id=>document.getElementById(id).classList.toggle('on',id==='w15'+k));}
+ ['a','b','c','d'].forEach(k=>document.getElementById('w15'+k).onclick=()=>show(k));show('a');})();
+
+/* ================= C32 W16 异常值拖拽 ================= */
+(function(){const c=mkChart('#ch32',{vw:400,vh:240,x0:0,x1:16,y0:10,y1:110,xt:[0,8,16],yt:[20,60,100],xl:'时长',yl:'成绩',label:'异常值演示'});
+ const pts=DATA.map(p=>[p[0],p[1]]);const K=pts.length-1; /* 最后一个点可拖 */
+ const ln=E('line',{stroke:C.blue,'stroke-width':2},c.svg);
+ pts.slice(0,K).forEach(([x,y])=>E('circle',{cx:c.sx(x),cy:c.sy(y),r:3.5,fill:C.blue},c.svg));
+ const hnd=E('circle',{r:9,fill:C.red,stroke:'#fff','stroke-width':2,style:'touch-action:none;cursor:grab'},c.svg);
+ const tip=E('text',{'font-size':10,fill:C.red,'text-anchor':'middle'},c.svg);tip.textContent='拖我';
+ function up(){const f=fit(pts);clampLine(ln,c,f.w,f.b,0,16);
+  hnd.setAttribute('cx',c.sx(pts[K][0]));hnd.setAttribute('cy',c.sy(pts[K][1]));
+  tip.setAttribute('x',c.sx(pts[K][0]));tip.setAttribute('y',c.sy(pts[K][1])-13);
+  document.getElementById('w16w').textContent=fmt(f.w);document.getElementById('w16b').textContent=fmt(f.b,1);
+  const r=document.getElementById('w16r');r.textContent=fmt(f.r2,3);r.style.color=f.r2<.8?C.red:C.ink;}
+ hnd.addEventListener('pointerdown',e=>{hnd.setPointerCapture(e.pointerId);e.preventDefault();});
+ hnd.addEventListener('pointermove',e=>{if(!e.buttons)return;
+  const r=c.svg.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width*400, y=(e.clientY-r.top)/r.height*240;
+  pts[K][0]=Math.max(0,Math.min(16,(x-c.p.l)/(400-c.p.l-c.p.r)*16));
+  pts[K][1]=Math.max(10,Math.min(110,10+(240-c.p.b-y)/(240-c.p.b-c.p.t)*100));
+  up();});
+ up();})();
+
+/* ================= C33 外推 ================= */
+(function(){const c=mkChart('#ch33',{vw:400,vh:230,x0:0,x1:30,y0:30,y1:160,xt:[0,10,20,30],yt:[50,100,150],xl:'每周学习时长（小时）',yl:'预测成绩',label:'外推警示图'});
+ E('rect',{x:c.sx(14),y:c.p.t,width:c.sx(30)-c.sx(14),height:c.sy(30)-c.p.t,fill:C.red,'fill-opacity':.07},c.svg);
+ E('line',{x1:c.sx(0),y1:c.sy(100),x2:c.sx(30),y2:c.sy(100),stroke:C.gray,'stroke-dasharray':'4 4'},c.svg);
+ const tf=E('text',{x:c.sx(1),y:c.sy(100)-5,'font-size':10,fill:C.gray},c.svg);tf.textContent='满分 100';
+ dots(c,DATA,{r:3});
+ lineSeg(c,W_STAR,B_STAR,2,14);
+ lineSeg(c,W_STAR,B_STAR,14,30,{stroke:C.red,'stroke-dasharray':'6 4'});
+ const tw=E('text',{x:c.sx(21),y:c.sy(150),'font-size':11,fill:C.red,'font-weight':600},c.svg);tw.textContent='外推区：无数据支持';
+ const td=E('text',{x:c.sx(8),y:c.sy(45),'text-anchor':'middle','font-size':10,fill:C.blue},c.svg);td.textContent='数据范围 2–14 小时（可信）';})();
+
+/* ================= C34 混杂变量三角图 ================= */
+(function(){const c=mkChart('#ch34',{vw:400,vh:210,noAxis:true,x0:0,x1:1,y0:0,y1:1,pad:{l:0,r:0,t:0,b:0},label:'混杂变量示意'});
+ function nodeBox(x,y,w,txt,col){E('rect',{x:x-w/2,y:y-18,width:w,height:36,rx:10,fill:'#fff',stroke:col,'stroke-width':1.5},c.svg);
+  const t=E('text',{x,y:y+5,'text-anchor':'middle','font-size':13,fill:col,'font-weight':600},c.svg);t.textContent=txt;}
+ function arrow(x1,y1,x2,y2,col,dash){const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l;
+  E('line',{x1,y1,x2:x2-10*ux,y2:y2-10*uy,stroke:col,'stroke-width':2,'stroke-dasharray':dash||'none'},c.svg);
+  if(!dash)E('path',{d:'M '+x2+' '+y2+' l '+(-12*ux-5*uy)+' '+(-12*uy+5*ux)+' l '+(10*uy)+' '+(-10*ux)+' z',fill:col},c.svg);}
+ nodeBox(200,40,120,'气温（混杂）',C.orange);
+ nodeBox(90,160,130,'冰淇淋销量',C.blue);
+ nodeBox(310,160,120,'溺水人数',C.blue);
+ arrow(160,60,105,138,C.orange);arrow(240,60,295,138,C.orange);
+ arrow(158,160,242,160,C.gray,'5 5');
+ const t=E('text',{x:200,y:150,'text-anchor':'middle','font-size':11,fill:C.gray},c.svg);t.textContent='虚假相关 ✗';
+ const t2=E('text',{x:200,y:200,'text-anchor':'middle','font-size':11,fill:C.sub},c.svg);t2.textContent='真正的原因藏在第三个变量里';
+ t2.setAttribute('fill',C.gray);})();
+
+/* ================= C35 W17 自由实验场 ================= */
+(function(){const c=mkChart('#ch35',{vw:400,vh:240,x0:0,x1:10,y0:0,y1:10,xt:[2,4,6,8],yt:[2,4,6,8],label:'自由实验场'});
+ E('rect',{x:c.p.l,y:c.p.t,width:400-c.p.l-c.p.r,height:240-c.p.t-c.p.b,fill:'#FAFBFF',stroke:C.hair,style:'touch-action:none'},c.svg).id='w17bg';
+ const gl=E('g',{},c.svg),gp=E('g',{},c.svg);
+ let pts=[],drag=-1;
+ function toXY(e){const r=c.svg.getBoundingClientRect();
+  const px=(e.clientX-r.left)/r.width*400, py=(e.clientY-r.top)/r.height*240;
+  return [Math.max(0,Math.min(10,(px-c.p.l)/(400-c.p.l-c.p.r)*10)), Math.max(0,Math.min(10,(240-c.p.b-py)/(240-c.p.b-c.p.t)*10))];}
+ function redraw(){gp.innerHTML='';gl.innerHTML='';
+  pts.forEach(([x,y])=>E('circle',{cx:c.sx(x),cy:c.sy(y),r:7,fill:C.blue,stroke:'#fff','stroke-width':1.5},gp));
+  document.getElementById('w17n').textContent=pts.length;
+  if(pts.length>=2){const f=fit(pts);
+   if(f){const y0=Math.max(-2,Math.min(12,f.b)),y1=Math.max(-2,Math.min(12,10*f.w+f.b));
+    E('line',{x1:c.sx(0),y1:c.sy(y0),x2:c.sx(10),y2:c.sy(y1),stroke:C.blue,'stroke-width':2},gl);
+    document.getElementById('w17eq').textContent='ŷ = '+fmt(f.w)+'x + '+fmt(f.b,1);
+    document.getElementById('w17r').textContent=fmt(Math.max(0,f.r2),3);return;}}
+  document.getElementById('w17eq').textContent='先加两个点';document.getElementById('w17r').textContent='—';}
+ c.svg.addEventListener('pointerdown',e=>{const[x,y]=toXY(e);
+  drag=pts.findIndex(([px,py])=>Math.hypot(px-x,py-y)<.7);
+  if(drag<0){if(pts.length<40){pts.push([x,y]);drag=pts.length-1;}}
+  c.svg.setPointerCapture(e.pointerId);e.preventDefault();redraw();});
+ c.svg.addEventListener('pointermove',e=>{if(drag>=0&&e.buttons){const[x,y]=toXY(e);pts[drag]=[x,y];redraw();}});
+ c.svg.addEventListener('pointerup',()=>drag=-1);
+ document.getElementById('w17clr').onclick=()=>{pts=[];redraw();};
+ document.getElementById('w17p1').onclick=()=>{pts=Z.slice(0,12).map((z,i)=>[.8+i*.75,1.2+i*.62+z*.5]);redraw();};
+ document.getElementById('w17p2').onclick=()=>{pts=Z.slice(0,12).map((z,i)=>{const x=.8+i*.75;return[x,.08*(x-5)**2*2.2+1.5+z*.3];});redraw();};
+ document.getElementById('w17p3').onclick=()=>{pts=Z.slice(0,10).map((z,i)=>[.8+i*.6,2+i*.5+z*.3]);pts.push([9,.5]);redraw();};
+ redraw();})();
+
+/* ================= C38 W18 随堂小测 ================= */
+(function(){const QS=[
+ {q:'模型 ŷ = 3.7x + 41.7 中，斜率 3.7 的含义是？',o:['成绩最高能到 3.7 的多少倍','每周多学 1 小时，成绩平均提高约 3.7 分','有 3.7% 的同学预测不准','学习 3.7 小时就能及格'],a:1,r:'斜率 = x 每增 1 单位，ŷ 的平均变化量（见 2.2 节）。'},
+ {q:'损失函数为什么用残差的平方而不是残差本身求和？',o:['平方算起来更快','为了让损失永远等于零','避免正负抵消、放大大错误、且处处可导','历史习惯，没有道理'],a:2,r:'三重好处缺一不可（见 3.2 节）。'},
+ {q:'梯度下降中学习率 α 设得过大会发生什么？',o:['收敛得更快更稳','没有任何影响','一步跨过碗底、来回震荡甚至发散','模型自动改用最小二乘'],a:2,r:'步子太大跨过谷底，损失越荡越高（见 5.4 节）。'},
+ {q:'发现冰淇淋销量与溺水人数强正相关（R² 很高），可以得出什么结论？',o:['吃冰淇淋导致溺水','应当禁售冰淇淋','二者一起变化，但不能断言因果——可能存在混杂变量','R² 高说明因果关系成立'],a:2,r:'相关 ≠ 因果，气温才是幕后推手（见 7.3 节）。'}];
+ const REV=['2.2 斜率与截距','3.2 为什么用平方','5.4 学习率的艺术','7.3 相关≠因果'];
+ let k=0,score=0,answered=false,wrongs=[];
+ const body=document.getElementById('quizBody'),nav=document.getElementById('quizNav');
+ function render(){nav.innerHTML='';
+  if(k>=QS.length){const pct=score+' / '+QS.length;
+   body.innerHTML='<p class="lead" style="font-size:24px;font-weight:700">得分：<span style="color:'+(score>=3?'var(--green)':'var(--orange)')+'">'+pct+'</span></p>'+
+    '<p class="lead">'+(score===4?'满分！你已经掌握了线性回归的完整骨架。🎉':score>=3?'不错！查漏补缺后就完整了。':'建议复习一下再来挑战。')+'</p>'+
+    (wrongs.length?'<p class="note">复习建议：'+wrongs.map(i=>REV[i]).join('；')+'。</p>':'')+
+    '<p class="note">感谢完成整个课程——问题、模型、损失、求解、评价、警惕，六步已闭环。</p>';
+   const b1=document.createElement('button');b1.className='btn primary';b1.textContent='↑ 回到封面';b1.onclick=()=>goto(0);nav.appendChild(b1);
+   const b2=document.createElement('button');b2.className='btn';b2.textContent='再测一次';b2.onclick=()=>{k=0;score=0;wrongs=[];answered=false;render();};nav.appendChild(b2);
+   return;}
+  const Q=QS[k];answered=false;
+  body.innerHTML='<p class="note">第 '+(k+1)+' / '+QS.length+' 题</p><p class="lead" style="font-weight:600">'+Q.q+'</p>';
+  Q.o.forEach((opt,i)=>{const b=document.createElement('button');b.className='btn quiz-opt';b.textContent=String.fromCharCode(65+i)+'. '+opt;
+   b.onclick=()=>{if(answered)return;answered=true;
+    if(i===Q.a){b.classList.add('right');score++;}else{b.classList.add('wrong');wrongs.push(k);
+     body.children[body.children.length-Q.o.length+Q.a].classList.add('right');}
+    const ex=document.createElement('p');ex.className='note';ex.textContent=(i===Q.a?'✅ 正确！':'❌ ')+Q.r;body.appendChild(ex);
+    const nx=document.createElement('button');nx.className='btn primary';nx.textContent=k===QS.length-1?'看得分 →':'下一题 →';
+    nx.onclick=()=>{k++;render();};nav.appendChild(nx);};
+   body.appendChild(b);});}
+ render();})();
+</script>
+</body>
+</html>
